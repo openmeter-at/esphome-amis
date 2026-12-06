@@ -1,0 +1,153 @@
+# Reading head with a Seeed Studio XIAO ESP32-C6 (ESP-IDF).
+# IR LED on D6 = GPIO16 (UART0 TX), phototransistor on D7 = GPIO17 (UART0 RX).
+# The log goes to the USB-Serial/JTAG port, so UART0 is free for the meter.
+esphome:
+  name: amis-reader
+  friendly_name: AMIS Reader
+
+esp32:
+  board: seeed_xiao_esp32c6
+  variant: esp32c6
+  framework:
+    type: esp-idf
+
+external_components:
+  - source: github://openmeter-at/esphome-amis@v0.1.0
+    components: [amis]
+
+logger:
+  hardware_uart: USB_SERIAL_JTAG
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+# XIAO ESP32-C6 antenna: GPIO3 LOW powers the RF switch, GPIO14 LOW selects the on-board ceramic antenna
+# (HIGH = external antenna on the U.FL connector).
+switch:
+  - platform: gpio
+    pin: GPIO3
+    id: rf_switch_power
+    restore_mode: ALWAYS_OFF
+    internal: true
+  - platform: gpio
+    pin: GPIO14
+    id: antenna_select
+    restore_mode: ALWAYS_OFF
+    internal: true
+
+uart:
+  id: meter_uart
+  tx_pin: GPIO16
+  rx_pin: GPIO17
+  baud_rate: 9600
+  data_bits: 8
+  parity: EVEN
+  stop_bits: 1
+
+amis:
+  id: meter
+  uart_id: meter_uart
+  key: !secret amis_key   # 32 hex digits from the Netz OÖ customer portal
+  on_iec_finished:
+    - logger.log:
+        format: "IEC readout finished: success=%d serial=%s error=%s"
+        args: [success, serial.c_str(), error.c_str()]
+
+sensor:
+  # Every value is published as the meter sends it, once per second. To store less in Home Assistant, add
+  # filters to what you only need for graphs, e.g. `throttle: 60s` for energy or `throttle_average: 10s`
+  # for power, or exclude entities from the recorder.
+  - platform: amis
+    # Energy in Wh as the meter counts it. Converting to kWh with `multiply: 0.001` would round a second
+    # time (see README); Home Assistant converts Wh to kWh in the energy dashboard itself.
+    import_active_energy:
+      name: "Energy import"          # 1.8.0, use it in the HA energy dashboard
+    export_active_energy:
+      name: "Energy export"          # 2.8.0
+    import_reactive_energy:
+      name: "Reactive energy import" # 3.8.1
+    export_reactive_energy:
+      name: "Reactive energy export" # 4.8.1
+    import_active_power:
+      name: "Power import"           # 1.7.0
+    export_active_power:
+      name: "Power export"           # 2.7.0
+    import_reactive_power:
+      name: "Reactive power import"  # 3.7.0
+    export_reactive_power:
+      name: "Reactive power export"  # 4.7.0
+    active_power:
+      name: "Power balance"          # 1.7.0 - 2.7.0
+    import_max_demand:               # highest quarter-hour demand this month (computed from 1.8.0)
+      name: "Max demand import"
+    import_max_demand_previous_month:
+      name: "Max demand import previous month"
+    import_quarter_hour_demand:      # running quarter hour
+      name: "Quarter hour demand import"
+    inkasso:
+      name: "Inkasso"                # 1.128.0
+    # Values from the billing data set, published after amis.read_billing_data completes
+    billing:
+      - obis: "1.6.0"                # maximum quarter-hour demand, current month
+        name: "Maximum demand import"
+        unit_of_measurement: kW
+        device_class: power
+      - obis: "1.6.0"
+        history: 1                   # previous month
+        name: "Maximum demand import previous month"
+        unit_of_measurement: kW
+        device_class: power
+      - obis: "2.6.0"
+        name: "Maximum demand export"
+        unit_of_measurement: kW
+        device_class: power
+
+text_sensor:
+  - platform: amis
+    meter_time:
+      name: "Meter time"
+    status:
+      name: "Status"
+    serial_number:
+      name: "Serial number"
+    import_max_demand_time:
+      name: "Max demand import time"
+    import_max_demand_previous_month_time:
+      name: "Max demand import previous month time"
+    billing_timestamp:               # when the maxima occurred
+      - obis: "1.6.0"
+        name: "Maximum demand import time"
+      - obis: "1.6.0"
+        history: 1
+        name: "Maximum demand import previous month time"
+
+binary_sensor:
+  - platform: amis
+    online:
+      name: "Online"
+
+# IEC 62056-21 readout over the optical port (see README: no M-Bus values meanwhile)
+button:
+  - platform: template
+    name: "Read serial number"
+    entity_category: config
+    on_press:
+      - amis.read_identification: meter
+  - platform: template
+    name: "Read billing data set"
+    entity_category: config
+    on_press:
+      - amis.read_billing_data: meter
+  - platform: template
+    name: "Abort IEC readout"
+    entity_category: config
+    on_press:
+      - amis.abort_iec: meter

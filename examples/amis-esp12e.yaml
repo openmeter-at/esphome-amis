@@ -1,0 +1,96 @@
+# The original AMIS reading head of openmeter-at/amis_smartmeter_reader (ESP8266, ESP-12E module).
+# The head is on UART0 (TX = GPIO1, RX = GPIO3), so the serial log must be off; use the network log
+# (ESPHome dashboard / `esphome logs`) instead.
+esphome:
+  name: amis-reader
+  friendly_name: AMIS Reader
+  # Read the serial number once after every boot (the meter sends no M-Bus values for ~15 s plus up to ~1 min)
+  # on_boot:
+  #   priority: -100
+  #   then:
+  #     - delay: 30s
+  #     - amis.read_identification: meter
+
+esp8266:
+  board: esp12e
+
+external_components:
+  - source: github://openmeter-at/esphome-amis@v0.1.0
+    components: [amis]
+
+logger:
+  baud_rate: 0   # UART0 belongs to the reading head
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+uart:
+  id: meter_uart
+  tx_pin: GPIO1
+  rx_pin: GPIO3
+  baud_rate: 9600
+  data_bits: 8
+  parity: EVEN
+  stop_bits: 1
+
+amis:
+  id: meter
+  uart_id: meter_uart
+  key: !secret amis_key
+
+sensor:
+  # Every value is published as the meter sends it, once per second. To store less in Home Assistant, add
+  # filters to what you only need for graphs, e.g. `throttle: 60s` for energy or `throttle_average: 10s`
+  # for power, or exclude entities from the recorder.
+  - platform: amis
+    # Energy in Wh as the meter counts it. Converting to kWh with `multiply: 0.001` would round a second
+    # time (see README); Home Assistant converts Wh to kWh in the energy dashboard itself.
+    import_active_energy:
+      name: "Energy import"          # 1.8.0, use it in the HA energy dashboard
+    export_active_energy:
+      name: "Energy export"          # 2.8.0
+    import_active_power:
+      name: "Power import"
+    export_active_power:
+      name: "Power export"
+    active_power:
+      name: "Power balance"
+    import_max_demand:               # highest quarter-hour demand this month (computed from 1.8.0)
+      name: "Max demand import"
+    import_max_demand_previous_month:
+      name: "Max demand import previous month"
+    import_quarter_hour_demand:      # running quarter hour
+      name: "Quarter hour demand import"
+
+text_sensor:
+  - platform: amis
+    meter_time:
+      name: "Meter time"
+    status:
+      name: "Status"
+    serial_number:
+      name: "Serial number"
+    import_max_demand_time:
+      name: "Max demand import time"
+    import_max_demand_previous_month_time:
+      name: "Max demand import previous month time"
+
+binary_sensor:
+  - platform: amis
+    online:
+      name: "Online"
+
+button:
+  - platform: template
+    name: "Read serial number"
+    entity_category: config
+    on_press:
+      - amis.read_identification: meter

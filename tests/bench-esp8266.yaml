@@ -1,0 +1,161 @@
+# Bench test: ESP8266 with UART0 on the USB serial adapter, the PC plays the meter with tests/meter_sim.py
+# (test key 00112233445566778899AABBCCDDEEFF). The ESP opens an access point
+# "amis-bench" (no password) and serves the values at http://192.168.4.1/.
+esphome:
+  name: amis-bench
+
+esp8266:
+  board: esp12e
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+
+logger:
+  baud_rate: 0
+  level: DEBUG
+
+wifi:
+  ap:
+    ssid: amis-bench
+
+web_server:
+  port: 80
+
+uart:
+  id: meter_uart
+  tx_pin: GPIO1
+  rx_pin: GPIO3
+  baud_rate: 9600
+  data_bits: 8
+  parity: EVEN
+  stop_bits: 1
+
+amis:
+  id: meter
+  uart_id: meter_uart
+  key: "00112233 44556677 8899AABB CCDDEEFF"
+  on_iec_line:
+    - logger.log:
+        format: "line %s = %s %s"
+        args: [obis.c_str(), value.c_str(), unit.c_str()]
+
+sensor:
+  - platform: amis
+    import_active_energy:
+      name: "Energy import"
+    export_active_energy:
+      name: "Energy export"
+    import_reactive_energy:
+      name: "Reactive energy import"
+    export_reactive_energy:
+      name: "Reactive energy export"
+    import_active_power:
+      name: "Power import"
+    export_active_power:
+      name: "Power export"
+    import_reactive_power:
+      name: "Reactive power import"
+    export_reactive_power:
+      name: "Reactive power export"
+    active_power:
+      name: "Power balance"
+    inkasso:
+      name: "Inkasso"
+    import_active_energy_since_boot:
+      name: "Energy import since boot"
+    export_active_energy_since_boot:
+      name: "Energy export since boot"
+    import_reactive_energy_since_boot:
+      name: "Reactive energy import since boot"
+    export_reactive_energy_since_boot:
+      name: "Reactive energy export since boot"
+    import_max_demand:
+      name: "Max demand import"
+    import_max_demand_previous_month:
+      name: "Max demand import previous month"
+    import_quarter_hour_demand:
+      name: "Quarter hour demand import"
+    export_max_demand:
+      name: "Max demand export"
+    export_max_demand_previous_month:
+      name: "Max demand export previous month"
+    billing:
+      - obis: "1.6.0"
+        name: "Maximum demand import"
+        unit_of_measurement: kW
+      - obis: "1.6.0"
+        history: 1
+        name: "Maximum demand import previous month"
+        unit_of_measurement: kW
+      - obis: "1.6.0"
+        history: 3
+        name: "Maximum demand import history 3"
+        unit_of_measurement: kW
+      - obis: "32.7"
+        name: "Voltage L1"
+        unit_of_measurement: V
+
+text_sensor:
+  - platform: amis
+    meter_time:
+      name: "Meter time"
+    status:
+      name: "Status"
+    serial_number:
+      name: "Serial number"
+    import_active_energy_exact:
+      name: "Energy import exact"
+    export_active_energy_exact:
+      name: "Energy export exact"
+    import_reactive_energy_exact:
+      name: "Reactive energy import exact"
+    export_reactive_energy_exact:
+      name: "Reactive energy export exact"
+    import_max_demand_time:
+      name: "Max demand import time"
+    import_max_demand_previous_month_time:
+      name: "Max demand import previous month time"
+    billing_timestamp:
+      - obis: "1.6.0"
+        name: "Maximum demand import time"
+      - obis: "1.6.0"
+        history: 1
+        name: "Maximum demand import previous month time"
+      - obis: "1.6.0"
+        history: 3
+        name: "Maximum demand import history 3 time"
+
+  - platform: template
+    name: "Getter import kWh"
+    update_interval: 5s
+    lambda: |-
+      if (!id(meter).has_reading()) return {};
+      const uint32_t wh = id(meter).import_active_energy_wh();
+      char buf[16];
+      snprintf(buf, sizeof(buf), "%u.%03u", (unsigned) (wh / 1000), (unsigned) (wh % 1000));
+      return std::string(buf);
+  - platform: template
+    name: "Getter reactive export varh"
+    update_interval: 5s
+    lambda: |-
+      if (!id(meter).has_reading()) return {};
+      return to_string(id(meter).export_reactive_energy_varh());
+
+binary_sensor:
+  - platform: amis
+    online:
+      name: "Online"
+
+button:
+  - platform: restart
+    name: "Restart"
+  - platform: template
+    name: "Read serial number"
+    on_press:
+      - amis.read_identification: meter
+  - platform: template
+    name: "Read billing data set"
+    on_press:
+      - amis.read_billing_data: meter
