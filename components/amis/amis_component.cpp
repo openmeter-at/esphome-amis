@@ -65,6 +65,7 @@ void AmisComponent::dump_config() {
   LOG_TEXT_SENSOR("  ", "Meter time", this->meter_time_);
   LOG_TEXT_SENSOR("  ", "Status", this->status_);
   LOG_TEXT_SENSOR("  ", "Serial number", this->serial_number_);
+  LOG_TEXT_SENSOR("  ", "Inventory number", this->inventory_number_);
   for (auto &b : this->billing_timestamps_) {
     ESP_LOGCONFIG(TAG, "  Billing time stamp %s, history %u:", b.obis.c_str(), b.history);
     LOG_TEXT_SENSOR("    ", "Sensor", b.sensor);
@@ -361,6 +362,7 @@ bool AmisComponent::start_iec_(::amis::IecReader::Mode mode) {
            billing ? "readout of the billing data set" : "identification",
            billing ? "takes several minutes, ~7 min at 300 Bd" : "takes ~10-15 s");
   this->iec_mode_ = mode;
+  this->iec_fallbacks_seen_ = 0;
   this->last_error_.clear();
 #ifdef USE_SENSOR
   for (auto &b : this->billing_sensors_) {
@@ -416,6 +418,11 @@ void AmisComponent::handle_iec_(uint8_t a) {
     // (up to ~200 ms at 300 Bd), only when a switch follows.
     if (a & (::amis::IecReader::kSetSerial | ::amis::IecReader::kDone | ::amis::IecReader::kFailed))
       this->flush();
+  }
+  if ((a & ::amis::IecReader::kSetSerial) && this->iec_.fallbacks() != this->iec_fallbacks_seen_) {
+    this->iec_fallbacks_seen_ = this->iec_.fallbacks();
+    ESP_LOGW(TAG, "Nothing readable at %" PRIu32 " Bd: break, starting over at a lower rate",
+             ::amis::IecReader::baud_for_char(this->iec_.data_baud_char()));
   }
   if (a & ::amis::IecReader::kSetSerial) {
     ESP_LOGD(TAG, "UART -> %" PRIu32 " Bd 7E1", this->iec_.baud());
@@ -476,21 +483,28 @@ void AmisComponent::finish_iec_(bool success) {
   this->set_uart_(MBUS_BAUD, 8);
   this->reader_.reset();
 
-  // The serial number is the identification, the number the meter is known by (also in the original AMIS reader).
-  // 0.0.0 of the data set is a different device address on the TD-3511 (libamis device_address()), only logged.
-  const std::string serial = this->iec_.serial_number();
+  // Two numbers: the identification is the manufacturer number (serial_number sensor, after every readout, also shown
+  // by the original AMIS reader); 0.0.0 of the data set is the grid operator's inventory number, which the legend on
+  // the meter calls "Serialnummer" (inventory_number sensor, billing readout only).
+  const std::string serial = this->iec_.manufacturer_number();
+  const std::string inventory = this->iec_.inventory_number();
   if (success) {
     const bool billing = this->iec_mode_ == ::amis::IecReader::Mode::kReadout;
-    ESP_LOGI(TAG, "IEC %s done: manufacturer %s, serial number %s%s", billing ? "readout" : "identification",
+    ESP_LOGI(TAG, "IEC %s done: manufacturer %s, manufacturer number %s%s", billing ? "readout" : "identification",
              this->iec_.manufacturer(), serial.c_str(),
              billing ? (this->iec_.verified() ? ", block check ok" : ", no block check (sent without STX)") : "");
-    if (billing && this->iec_.device_address()[0] != 0)
-      ESP_LOGD(TAG, "Device address 0.0.0: %s", this->iec_.device_address());
+    if (billing)
+      ESP_LOGI(TAG, "Data rate %" PRIu32 " Bd%s", this->iec_data_baud(),
+               this->iec_.fallbacks() ? " (after falling back from a faster rate)" : "");
+    if (billing && !inventory.empty())
+      ESP_LOGI(TAG, "Inventory number (0.0.0): %s", inventory.c_str());
     if (billing)
       this->merge_billed_demand_();
 #ifdef USE_TEXT_SENSOR
     if (this->serial_number_ != nullptr && !serial.empty())
       this->serial_number_->publish_state(serial);
+    if (billing && this->inventory_number_ != nullptr && !inventory.empty())
+      this->inventory_number_->publish_state(inventory);
     if (billing) {
       for (auto &b : this->billing_timestamps_) {
         if (b.pending.empty())

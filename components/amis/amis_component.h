@@ -24,6 +24,13 @@
 
 #include <amis.h>  // libamis; its namespace is ::amis, this component's is esphome::amis_meter
 
+// Oldest libamis this component builds with (LIBAMIS_VERSION_NUM is new in 0.6.0, so 0.5.0 and older lack it).
+// Keep in step with LIBAMIS_DEFAULT_SOURCE in __init__.py.
+#define AMIS_METER_LIBAMIS_MIN_NUM 600
+#if !defined(LIBAMIS_VERSION_NUM) || LIBAMIS_VERSION_NUM < AMIS_METER_LIBAMIS_MIN_NUM
+#error "esphome-amis needs libamis 0.6.0 or newer: remove libamis_source from the amis config or point it to a newer libamis"
+#endif
+
 namespace esphome {
 namespace amis_meter {
 
@@ -60,6 +67,12 @@ class AmisComponent : public Component, public uart::UARTDevice {
   void set_iec_max_baud_char(char z) { this->iec_.set_max_baud_char(z); }
   void set_iec_repeat_fast_ack(bool on) { this->iec_.set_repeat_fast_ack(on); }
   void set_iec_total_timeout(uint32_t ms) { this->iec_.set_total_timeout_ms(ms); }
+  // Try the next lower rate (19200 -> 9600 -> 300 Bd) if nothing readable arrives at the fast one (libamis >= 0.6)
+  void set_iec_baud_fallback(bool on) { this->iec_.set_baud_fallback(on); }
+  // Data rate of the last IEC readout (after on_iec_finished), 0 if there was no acknowledgement
+  uint32_t iec_data_baud() const { return ::amis::IecReader::baud_for_char(this->iec_.data_baud_char()); }
+  // How often the last IEC readout fell back to a lower rate
+  uint8_t iec_fallbacks() const { return this->iec_.fallbacks(); }
 
 #ifdef USE_SENSOR
   void set_import_active_energy_sensor(sensor::Sensor *s) { this->import_active_energy_ = s; }
@@ -88,6 +101,7 @@ class AmisComponent : public Component, public uart::UARTDevice {
   void set_meter_time_text_sensor(text_sensor::TextSensor *s) { this->meter_time_ = s; }
   void set_status_text_sensor(text_sensor::TextSensor *s) { this->status_ = s; }
   void set_serial_number_text_sensor(text_sensor::TextSensor *s) { this->serial_number_ = s; }
+  void set_inventory_number_text_sensor(text_sensor::TextSensor *s) { this->inventory_number_ = s; }
   // The counter as exact decimal text in Wh/varh (a sensor is a 32-bit float), published only on change
   void set_exact_text_sensor(Counter c, text_sensor::TextSensor *s) { this->exact_[c] = s; }
   void set_demand_time_text_sensor(DemandDirection d, DemandValue v, text_sensor::TextSensor *s) {
@@ -149,6 +163,7 @@ class AmisComponent : public Component, public uart::UARTDevice {
   ::amis::Reader reader_;
   ::amis::IecReader iec_;
   ::amis::IecReader::Mode iec_mode_{::amis::IecReader::Mode::kIdentOnly};
+  uint8_t iec_fallbacks_seen_{0};
   std::string key_hex_;
   uint32_t online_timeout_ms_{5000};
   uint32_t last_online_check_ms_{0};
@@ -205,6 +220,7 @@ class AmisComponent : public Component, public uart::UARTDevice {
   text_sensor::TextSensor *meter_time_{nullptr};
   text_sensor::TextSensor *status_{nullptr};
   text_sensor::TextSensor *serial_number_{nullptr};
+  text_sensor::TextSensor *inventory_number_{nullptr};
   struct BillingTimestamp {
     std::string obis;
     uint8_t history;

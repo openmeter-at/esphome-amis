@@ -78,6 +78,8 @@ text_sensor:
       name: "Status"
     serial_number:
       name: "Serial number"
+    inventory_number:                # 0.0.0, after "Read billing data" only
+      name: "Inventory number"
     import_max_demand_time:
       name: "Max demand import time"
     import_max_demand_previous_month_time:
