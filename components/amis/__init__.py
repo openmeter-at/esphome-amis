@@ -24,12 +24,14 @@ CONF_IEC = "iec"
 CONF_MAX_BAUD_RATE = "max_baud_rate"
 CONF_REPEAT_FAST_ACK = "repeat_fast_ack"
 CONF_TOTAL_TIMEOUT = "total_timeout"
+CONF_BAUD_FALLBACK = "baud_fallback"
 CONF_ON_IEC_LINE = "on_iec_line"
 CONF_ON_IEC_FINISHED = "on_iec_finished"
 
 # libamis release this component is tested with. Override with libamis_source (any PlatformIO library spec,
-# e.g. a different tag or "symlink:///path/to/libamis" for local development).
-LIBAMIS_DEFAULT_SOURCE = "https://github.com/openmeter-at/libamis.git#v0.5.0"
+# e.g. a different tag or "symlink:///path/to/libamis" for local development). The oldest libamis that builds is
+# checked at compile time (AMIS_METER_LIBAMIS_MIN_NUM in amis_component.h).
+LIBAMIS_DEFAULT_SOURCE = "https://github.com/openmeter-at/libamis.git#v0.6.0"
 
 amis_ns = cg.esphome_ns.namespace("amis_meter")
 AmisComponent = amis_ns.class_("AmisComponent", cg.Component, uart.UARTDevice)
@@ -40,7 +42,7 @@ ReadBillingDataAction = amis_ns.class_("ReadBillingDataAction", automation.Actio
 AbortIecAction = amis_ns.class_("AbortIecAction", automation.Action)
 
 # IEC 62056-21 baud rate codes (Z) libamis may accept as the highest data rate
-IEC_BAUD_CODES = {300: "0", 19200: "6"}
+IEC_BAUD_CODES = {300: "0", 9600: "5", 19200: "6"}
 
 
 def validate_key(value):
@@ -59,6 +61,7 @@ IEC_SCHEMA = cv.Schema(
     {
         cv.Optional(CONF_MAX_BAUD_RATE, default=300): cv.one_of(*IEC_BAUD_CODES, int=True),
         cv.Optional(CONF_REPEAT_FAST_ACK, default=False): cv.boolean,
+        cv.Optional(CONF_BAUD_FALLBACK, default=False): cv.boolean,
         cv.Optional(CONF_TOTAL_TIMEOUT, default="120s"): cv.positive_time_period_milliseconds,
     }
 )
@@ -116,6 +119,7 @@ async def to_code(config):
     iec = config[CONF_IEC]
     cg.add(var.set_iec_max_baud_char(cg.RawExpression(f"'{IEC_BAUD_CODES[iec[CONF_MAX_BAUD_RATE]]}'")))
     cg.add(var.set_iec_repeat_fast_ack(iec[CONF_REPEAT_FAST_ACK]))
+    cg.add(var.set_iec_baud_fallback(iec[CONF_BAUD_FALLBACK]))
     cg.add(var.set_iec_total_timeout(iec[CONF_TOTAL_TIMEOUT]))
 
     for conf in config.get(CONF_ON_IEC_LINE, []):

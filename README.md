@@ -71,10 +71,10 @@ UART0, so `logger: baud_rate: 0`).
 | `key` | required | AES key from the Netz OÖ customer portal, 32 hex digits; spaces, `:` and `-` allowed |
 | `online_timeout` | `5s` | `online` goes off when no valid reading came for this long |
 | `replay_check` | `true` | accept a reading only if the meter time moved forward (protection against replayed frames, see libamis) |
-| `iec` | | options of the IEC readout: `max_baud_rate` (`300` or `19200`, default `300`), `repeat_fast_ack` (default `false`, experimental), `total_timeout` (default `120s`) |
+| `iec` | | options of the IEC readout: `max_baud_rate` (`300`, `9600` or `19200`, default `300`), `repeat_fast_ack` (default `false`, experimental), `baud_fallback` (default `false`: try the next lower rate if the head cannot receive the fast one, needs libamis 0.6), `total_timeout` (default `120s`) |
 | `on_iec_line` | | automation for every data line of an IEC readout, see below |
 | `on_iec_finished` | | automation at the end of an IEC readout, see below |
-| `libamis_source` | `https://github.com/openmeter-at/libamis.git#v0.5.0` | where to get libamis (any PlatformIO library spec, e.g. `symlink:///path/to/libamis` for development) |
+| `libamis_source` | `https://github.com/openmeter-at/libamis.git#v0.6.0` | where to get libamis (any PlatformIO library spec, e.g. `symlink:///path/to/libamis` for development); at least 0.6.0, an older one stops the build with a clear error |
 
 With a key, libamis only accepts encrypted frames with the header and record layout of the AMIS, and only
 complete frames (all 10 values). The component sets `-DLIBAMIS_MAX_FRAME=128` for the whole build (the AMIS sends
@@ -279,9 +279,13 @@ or with `time:` / `on_time` once a day, or from a Home Assistant automation thro
 
 Results:
 
-- `serial_number` text sensor: the identification the meter sends at the start of every readout (e.g.
-  `3511C0XXXXXXXXXX`, the number the original AMIS reader shows too). Register 0.0.0 of the data set is not used:
-  at the tested TD-3511 it holds a different device address.
+- The meter has two numbers (checked against the front plate of a TD-3511):
+  - `serial_number` text sensor: the **manufacturer number**, the identification the meter sends at the start of
+    every readout (also `amis.read_identification`), e.g. `3511C01200123456` for G23-511-C.01/200-123456 on the
+    rating plate. The original AMIS reader shows this number as its serial number.
+  - `inventory_number` text sensor: register 0.0.0 of the billing data set, the **inventory number** of the grid
+    operator, e.g. `000123456` for the sticker “INV.NR.: 000.123.456”. The legend on the meter calls 0.0.0
+    “Serialnummer”. Only after `amis.read_billing_data`.
 - `billing` sensors and `billing_timestamp` text sensors, published when the readout completed successfully:
 
   ```yaml
@@ -352,9 +356,22 @@ amis:
 
 All raw lines appear in the log at DEBUG level. Before each baud rate change the component waits until its last
 bytes are on the line (up to about 200 ms at 300 baud), so ESPHome logs "amis took a long time for an operation"
-once or twice per readout; that is expected. A faster data rate (`iec: max_baud_rate: 19200`) needs
-`repeat_fast_ack: true` at a real TD-351x and a reading head that passes 19200 baud; it did not work with one
-simple head and the cause is not confirmed, so 300 baud stays the default (see the libamis documentation).
+once or twice per readout; that is expected. A faster data rate needs `repeat_fast_ack: true` at a real TD-351x
+(it refuses the first acknowledgement). At a real TD-3511 the billing data set took 26 s at 19200 baud (head
+`amis_xiao_c6`) and 33 s at 9600 baud (ESP8266 AMIS head, which cannot receive 19200 from the meter), instead of
+about 7 minutes at 300 baud. With `baud_fallback: true` the readout tries 19200, then 9600, then 300 baud, so
+one setting works with both heads:
+
+```yaml
+amis:
+  iec:
+    max_baud_rate: 19200
+    repeat_fast_ack: true
+    baud_fallback: true
+```
+
+The log shows the rate that delivered the data ("Data rate 9600 Bd"); `id(meter).iec_data_baud()` returns it in
+a lambda. 300 baud stays the default (see the libamis documentation).
 
 ## Limitations
 

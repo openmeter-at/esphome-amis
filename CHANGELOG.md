@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- IEC readout: `max_baud_rate: 9600` (a real TD-3511 accepts it although it reports 19200) and
+  `baud_fallback` (try 19200 → 9600 → 300 baud if the head cannot receive the fast rate). The log tells the
+  rate that delivered the data; `iec_data_baud()` and `iec_fallbacks()` for lambdas.
+- New `inventory_number` text sensor: register 0.0.0 of the billing data set, the grid operator's inventory number
+  (“INV.NR.” on the meter, whose legend calls 0.0.0 “Serialnummer”). The `serial_number` sensor stays the
+  identification, which is the manufacturer number (G23-511-… on the rating plate); its documentation says so now.
+- On libamis v0.6.0 (default `libamis_source`). An older libamis (e.g. an old `libamis_source`) now stops the build
+  with a clear error instead of unknown functions.
+
 ## 0.1.0 (2026-12-07)
 
 - First version: `amis` component on libamis v0.5.0 (M-Bus values, meter clock, status, online), IEC 62056-21

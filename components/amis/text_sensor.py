@@ -39,10 +39,17 @@ TEXT_SENSORS = {
         text_sensor.text_sensor_schema(entity_category=ENTITY_CATEGORY_DIAGNOSTIC, icon="mdi:information-outline"),
         "set_status_text_sensor",
     ),
-    # meter serial number from an IEC 62056-21 readout (amis.read_identification / amis.read_billing_data)
+    # manufacturer number of the meter: the identification from every IEC 62056-21 readout (amis.read_identification /
+    # amis.read_billing_data), e.g. 3511C01200123456 = G23-511-C.01/200-123456 on the rating plate (also OBIS 0.0.1)
     "serial_number": (
         text_sensor.text_sensor_schema(entity_category=ENTITY_CATEGORY_DIAGNOSTIC, icon="mdi:numeric"),
         "set_serial_number_text_sensor",
+    ),
+    # inventory number of the grid operator: register 0.0.0 of the billing data set (amis.read_billing_data only),
+    # e.g. 000123456 = "INV.NR.: 000.123.456" on the meter, whose legend calls 0.0.0 "Serialnummer"
+    "inventory_number": (
+        text_sensor.text_sensor_schema(entity_category=ENTITY_CATEGORY_DIAGNOSTIC, icon="mdi:numeric"),
+        "set_inventory_number_text_sensor",
     ),
 }
 

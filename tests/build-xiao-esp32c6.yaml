@@ -106,6 +106,8 @@ text_sensor:
       name: "Status"
     serial_number:
       name: "Serial number"
+    inventory_number:                # 0.0.0, after "Read billing data" only
+      name: "Inventory number"
     import_active_energy_exact:
       name: "Energy import exact"
     export_active_energy_exact:
