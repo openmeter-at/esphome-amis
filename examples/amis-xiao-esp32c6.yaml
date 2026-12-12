@@ -12,7 +12,7 @@ esp32:
     type: esp-idf
 
 external_components:
-  - source: github://openmeter-at/esphome-amis@v0.1.0
+  - source: github://openmeter-at/esphome-amis@v0.2.0
     components: [amis]
 
 logger:

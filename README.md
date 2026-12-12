@@ -13,10 +13,11 @@ the `E5` acknowledgements the meter needs, AES-128 decryption with your key and 
   button, `on_boot`, a script or Home Assistant
 - ESP32 (ESP-IDF or Arduino, e.g. ESP32-C6, S2, S3, C3) and ESP8266
 
-**Status:** 0.1.0. Built for ESP8266, ESP32-C6 and ESP32-S2 with ESPHome 2026.11; tested on an ESP8266 and an
+**Status:** 0.2.0. Built for ESP8266, ESP32-C6 and ESP32-S2 with ESPHome 2026.11; tested on an ESP8266 and an
 ESP32-S2 against a simulated meter (M-Bus values, fault cases, serial number and billing data set), and running
-at a real TD-3511 on an ESP8266 reading head (M-Bus values, serial number, billing data set). Not yet tested on
-an ESP32-C6 board.
+at a real TD-3511 on an ESP8266 reading head (M-Bus values, serial number, billing data set at 9600 baud, also
+after falling back from 19200) and on a Seeed XIAO ESP32-C6 reading head (M-Bus values, serial number, billing
+data set at 19200 baud).
 
 ## Hardware
 
@@ -32,7 +33,7 @@ fine; tested latency 50–66 ms).
 
 ```yaml
 external_components:
-  - source: github://openmeter-at/esphome-amis@v0.1.0
+  - source: github://openmeter-at/esphome-amis@v0.2.0
     components: [amis]
 
 uart:

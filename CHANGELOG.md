@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-12)
 
 - IEC readout: `max_baud_rate: 9600` (a real TD-3511 accepts it although it reports 19200) and
   `baud_fallback` (try 19200 → 9600 → 300 baud if the head cannot receive the fast rate). The log tells the
