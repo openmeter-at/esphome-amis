@@ -20,6 +20,7 @@ CONF_AMIS_ID = "amis_id"
 CONF_KEY = "key"
 CONF_ONLINE_TIMEOUT = "online_timeout"
 CONF_REPLAY_CHECK = "replay_check"
+CONF_HIGH_FREQUENCY_LOOP = "high_frequency_loop"
 CONF_LIBAMIS_SOURCE = "libamis_source"
 CONF_IEC = "iec"
 CONF_MAX_BAUD_RATE = "max_baud_rate"
@@ -74,6 +75,7 @@ CONFIG_SCHEMA = (
             cv.Required(CONF_KEY): _sensitive(validate_key),
             cv.Optional(CONF_ONLINE_TIMEOUT, default="5s"): cv.positive_time_period_milliseconds,
             cv.Optional(CONF_REPLAY_CHECK, default=True): cv.boolean,
+            cv.Optional(CONF_HIGH_FREQUENCY_LOOP, default=False): cv.boolean,
             cv.Optional(CONF_LIBAMIS_SOURCE, default=LIBAMIS_DEFAULT_SOURCE): cv.string_strict,
             cv.Optional(CONF_IEC, default={}): IEC_SCHEMA,
             cv.Optional(CONF_ON_IEC_LINE): automation.validate_automation(
@@ -133,6 +135,8 @@ async def to_code(config):
     _reserve_demand_preferences()
     cg.add(var.set_online_timeout(config[CONF_ONLINE_TIMEOUT]))
     cg.add(var.set_replay_check(config[CONF_REPLAY_CHECK]))
+    if config[CONF_HIGH_FREQUENCY_LOOP]:
+        cg.add(var.set_high_frequency_loop(True))
 
     iec = config[CONF_IEC]
     cg.add(var.set_iec_max_baud_char(cg.RawExpression(f"'{IEC_BAUD_CODES[iec[CONF_MAX_BAUD_RATE]]}'")))

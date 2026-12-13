@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- "Frame rejected" warnings are rate-limited: a wrong key or a meter clock set back rejects every frame, so the
+  log now warns when the error changes and else once a minute with the number of rejected frames, and says when
+  frames are accepted again.
+- New option `high_frequency_loop` (default `false`): run the main loop without its pause, so the `E5` goes out
+  up to about 16 ms sooner.
+- CI: actions pinned to commit SHAs.
+
 ## 0.3.0 (2026-12-13)
 
 - `online` now also goes off during an IEC readout (after `online_timeout`, the meter sends no M-Bus frames

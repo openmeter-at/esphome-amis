@@ -27,7 +27,8 @@ gets the phototransistor. Polarity as usual for these heads (TX low = LED on, li
 
 The `E5` acknowledgement has to reach the meter within about 85 ms after each frame. The component answers from
 its `loop()`, so keep the main loop free of long blocking work (on the ESP8266 the network stack is normally
-fine; tested latency 50–66 ms).
+fine; tested latency 50–66 ms). `high_frequency_loop: true` saves the pause of up to about 16 ms between two
+loop runs, at the cost of CPU time and power; it does not help against a component that blocks the loop.
 
 ## Configuration
 
@@ -72,6 +73,7 @@ UART0, so `logger: baud_rate: 0`).
 | `key` | required | AES key from the Netz OÖ customer portal, 32 hex digits; spaces, `:` and `-` allowed |
 | `online_timeout` | `5s` | `online` goes off when no valid reading came for this long |
 | `replay_check` | `true` | accept a reading only if the meter time moved forward (protection against replayed frames, see libamis) |
+| `high_frequency_loop` | `false` | run the main loop without pause, so the `E5` goes out up to about 16 ms sooner (more CPU time and power) |
 | `iec` | | options of the IEC readout: `max_baud_rate` (`300`, `9600` or `19200`, default `300`), `repeat_fast_ack` (default `false`, experimental), `baud_fallback` (default `false`: try the next lower rate if the head cannot receive the fast one, needs libamis 0.6), `total_timeout` (default `120s`) |
 | `on_iec_line` | | automation for every data line of an IEC readout, see below |
 | `on_iec_finished` | | automation at the end of an IEC readout, see below |

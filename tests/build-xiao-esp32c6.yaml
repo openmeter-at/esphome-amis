@@ -37,6 +37,7 @@ amis:
   id: meter
   uart_id: meter_uart
   key: "00112233 44556677 8899AABB CCDDEEFF"
+  high_frequency_loop: true   # build test of the option
   on_iec_line:
     - logger.log:
         format: "line %s = %s %s"

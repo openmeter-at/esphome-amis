@@ -16,6 +16,7 @@ namespace amis_meter {
 
 // The customer interface (M-Bus) runs at 9600 Bd 8E1, the IEC 62056-21 readout at 300 Bd (or faster) 7E1.
 static constexpr uint32_t MBUS_BAUD = 9600;
+static constexpr uint32_t REJECTED_LOG_INTERVAL_MS = 60000;
 
 void AmisComponent::setup() {
   if (!this->reader_.set_key_hex(this->key_hex_.c_str())) {
@@ -27,6 +28,8 @@ void AmisComponent::setup() {
   // The AMIS sends all 10 values in every frame (Netz OOe table 2): only accept complete frames.
   this->reader_.set_required_fields(::amis::Reading::kAll);
   this->set_status_("waiting for meter");
+  if (this->high_frequency_loop_)
+    this->high_frequency_.start();
 
   // Quarter-hour demand maxima survive restarts (in flash; written only on a new maximum or a new month)
   for (uint8_t d = 0; d < DEMAND_DIRECTIONS; d++) {
@@ -45,6 +48,8 @@ void AmisComponent::dump_config() {
   ESP_LOGCONFIG(this->tag_, "AMIS smart meter (libamis %s):", LIBAMIS_VERSION);
   ESP_LOGCONFIG(this->tag_, "  Key: set");
   ESP_LOGCONFIG(this->tag_, "  Online timeout: %" PRIu32 " ms", this->online_timeout_ms_);
+  if (this->high_frequency_loop_)
+    ESP_LOGCONFIG(this->tag_, "  High frequency loop: on");
 #ifdef USE_SENSOR
   LOG_SENSOR("  ", "Import active energy (1.8.0)", this->import_active_energy_);
   LOG_SENSOR("  ", "Export active energy (2.8.0)", this->export_active_energy_);
@@ -99,17 +104,18 @@ void AmisComponent::loop() {
       this->write_byte(::amis::Reader::kAck);
     if (st & ::amis::Reader::kReading)
       this->handle_reading_();
-    if (st & ::amis::Reader::kError) {
-      const char *err = ::amis::error_str(this->reader_.last_error());
-      ESP_LOGW(this->tag_, "Frame rejected: %s", err);
-      this->set_status_(err);
-    }
+    if (st & ::amis::Reader::kError)
+      this->handle_rejected_(millis());
   }
 
   this->update_online_(now);
 }
 
 void AmisComponent::handle_reading_() {
+  if (this->rejected_count_ > 0) {
+    ESP_LOGI(this->tag_, "Frames accepted again (%" PRIu32 " rejected since the last message)", this->rejected_count_);
+    this->rejected_count_ = 0;
+  }
   const ::amis::Reading &r = this->reader_.reading();
   ESP_LOGV(this->tag_, "Reading: 1.8.0=%" PRIu32 " Wh 2.8.0=%" PRIu32 " Wh 1.7.0=%" PRIu32 " W 2.7.0=%" PRIu32 " W",
            r.energy_import_wh, r.energy_export_wh, r.power_import_w, r.power_export_w);
@@ -253,6 +259,27 @@ void AmisComponent::merge_billed_demand_() {
       this->publish_demand_maxima_(static_cast<DemandDirection>(d));
     }
   }
+}
+
+// A wrong key or a meter clock set back rejects every frame, once per second: warn when the error changes, else at
+// most once a minute with the number of rejected frames in between.
+void AmisComponent::handle_rejected_(uint32_t now) {
+  const ::amis::Error e = this->reader_.last_error();
+  const char *err = ::amis::error_str(e);
+  this->set_status_(err);
+  const bool changed = this->rejected_count_ == 0 || e != this->rejected_error_;
+  if (changed || now - this->rejected_log_ms_ >= REJECTED_LOG_INTERVAL_MS) {
+    if (!changed && this->rejected_count_ > 1) {
+      ESP_LOGW(this->tag_, "Frame rejected: %s (%" PRIu32 " frames since the last message)", err,
+               this->rejected_count_);
+    } else {
+      ESP_LOGW(this->tag_, "Frame rejected: %s", err);
+    }
+    this->rejected_error_ = e;
+    this->rejected_log_ms_ = now;
+    this->rejected_count_ = 0;
+  }
+  this->rejected_count_++;
 }
 
 void AmisComponent::update_online_(uint32_t now) {

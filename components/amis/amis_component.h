@@ -7,6 +7,7 @@
 
 #include "esphome/core/automation.h"
 #include "esphome/core/component.h"
+#include "esphome/core/helpers.h"
 #include "esphome/components/uart/uart.h"
 #ifdef USE_SENSOR
 #include "esphome/components/sensor/sensor.h"
@@ -65,6 +66,9 @@ class AmisComponent : public Component, public uart::UARTDevice {
   void set_preference_hash(uint32_t hash) { this->preference_hash_ = hash; }
   // "amis", or "amis.<id>" with more than one instance, so the log tells the meters apart
   void set_log_tag(const char *tag) { this->tag_ = tag; }
+  // Run the main loop without its pause between iterations (about 16 ms), so the E5 goes out sooner. Costs CPU
+  // time and power; does not help against components that block the loop.
+  void set_high_frequency_loop(bool on) { this->high_frequency_loop_ = on; }
 
   void set_iec_max_baud_char(char z) { this->iec_.set_max_baud_char(z); }
   void set_iec_repeat_fast_ack(bool on) { this->iec_.set_repeat_fast_ack(on); }
@@ -155,6 +159,7 @@ class AmisComponent : public Component, public uart::UARTDevice {
   void merge_billed_demand_();
   void set_status_(const std::string &status);
   void update_online_(uint32_t now);
+  void handle_rejected_(uint32_t now);
 
   bool start_iec_(::amis::IecReader::Mode mode);
   void handle_iec_(uint8_t actions);
@@ -169,6 +174,11 @@ class AmisComponent : public Component, public uart::UARTDevice {
   std::string key_hex_;
   uint32_t online_timeout_ms_{5000};
   const char *tag_{"amis"};
+  bool high_frequency_loop_{false};
+  HighFrequencyLoopRequester high_frequency_;
+  ::amis::Error rejected_error_{::amis::Error::kNone};
+  uint32_t rejected_count_{0};  // rejected frames since the last warning (0 = none since the last good one)
+  uint32_t rejected_log_ms_{0};
   uint32_t last_online_check_ms_{0};
   int8_t online_state_{-1};  // -1 = not published yet
   std::string last_status_;
