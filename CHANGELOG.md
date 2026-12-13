@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-13)
 
 - `online` now also goes off during an IEC readout (after `online_timeout`, the meter sends no M-Bus frames
   then). Before it stayed on with the last state for the whole readout.
