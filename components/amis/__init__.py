@@ -31,7 +31,7 @@ CONF_ON_IEC_FINISHED = "on_iec_finished"
 # libamis release this component is tested with. Override with libamis_source (any PlatformIO library spec,
 # e.g. a different tag or "symlink:///path/to/libamis" for local development). The oldest libamis that builds is
 # checked at compile time (AMIS_METER_LIBAMIS_MIN_NUM in amis_component.h).
-LIBAMIS_DEFAULT_SOURCE = "https://github.com/openmeter-at/libamis.git#v0.6.0"
+LIBAMIS_DEFAULT_SOURCE = "https://github.com/openmeter-at/libamis.git#v0.6.1"
 
 amis_ns = cg.esphome_ns.namespace("amis_meter")
 AmisComponent = amis_ns.class_("AmisComponent", cg.Component, uart.UARTDevice)

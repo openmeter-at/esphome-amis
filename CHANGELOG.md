@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `online` now also goes off during an IEC readout (after `online_timeout`, the meter sends no M-Bus frames
+  then). Before it stayed on with the last state for the whole readout.
+- On libamis v0.6.1 (default `libamis_source`): an echo of the repeated acknowledgement no longer shows up as a
+  data line `050` with `repeat_fast_ack` at 9600 baud. 0.6.0 still builds.
+
 ## 0.2.0 (2026-12-12)
 
 - IEC readout: `max_baud_rate: 9600` (a real TD-3511 accepts it although it reports 19200) and

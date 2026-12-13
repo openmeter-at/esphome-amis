@@ -85,6 +85,8 @@ void AmisComponent::loop() {
       this->handle_iec_(this->iec_.push(byte, millis()));
     if (this->iec_.active())
       this->handle_iec_(this->iec_.poll(millis()));
+    // No M-Bus frames during the readout: online goes off after online_timeout like without a meter
+    this->update_online_(now);
     return;
   }
 

@@ -75,7 +75,7 @@ UART0, so `logger: baud_rate: 0`).
 | `iec` | | options of the IEC readout: `max_baud_rate` (`300`, `9600` or `19200`, default `300`), `repeat_fast_ack` (default `false`, experimental), `baud_fallback` (default `false`: try the next lower rate if the head cannot receive the fast one, needs libamis 0.6), `total_timeout` (default `120s`) |
 | `on_iec_line` | | automation for every data line of an IEC readout, see below |
 | `on_iec_finished` | | automation at the end of an IEC readout, see below |
-| `libamis_source` | `https://github.com/openmeter-at/libamis.git#v0.6.0` | where to get libamis (any PlatformIO library spec, e.g. `symlink:///path/to/libamis` for development); at least 0.6.0, an older one stops the build with a clear error |
+| `libamis_source` | `https://github.com/openmeter-at/libamis.git#v0.6.1` | where to get libamis (any PlatformIO library spec, e.g. `symlink:///path/to/libamis` for development); at least 0.6.0, an older one stops the build with a clear error |
 
 With a key, libamis only accepts encrypted frames with the header and record layout of the AMIS, and only
 complete frames (all 10 values). The component sets `-DLIBAMIS_MAX_FRAME=128` for the whole build (the AMIS sends
