@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-13)
 
 - "Frame rejected" warnings are rate-limited: a wrong key or a meter clock set back rejects every frame, so the
   log now warns when the error changes and else once a minute with the number of rejected frames, and says when
