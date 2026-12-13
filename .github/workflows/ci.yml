@@ -37,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        config: [bench-esp8266, bench-esp32s2, build-xiao-esp32c6]
+        config: [bench-esp8266, bench-esp32s2, build-xiao-esp32c6, build-two-meters-esp8266]
         esphome: ["2026.11.3", latest]
     steps:
       - uses: actions/checkout@v4

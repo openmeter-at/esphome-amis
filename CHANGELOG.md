@@ -6,6 +6,9 @@
   then). Before it stayed on with the last state for the whole readout.
 - On libamis v0.6.1 (default `libamis_source`): an echo of the repeated acknowledgement no longer shows up as a
   data line `050` with `repeat_fast_ack` at 9600 baud. 0.6.0 still builds.
+- Two or more meters on one ESP (one `amis:` entry per meter): the log tag is then `amis.<id>`, a different
+  `libamis_source` per entry gives a clear error instead of a Python traceback, new README section
+  "Two meters on one ESP" and a build test with two instances in CI.
 
 ## 0.2.0 (2026-12-12)
 

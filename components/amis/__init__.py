@@ -9,6 +9,7 @@ from esphome.components import uart
 import esphome.config_validation as cv
 from esphome.const import CONF_ID, CONF_TRIGGER_ID
 from esphome.core import CORE
+import esphome.final_validate as fv
 from esphome.helpers import fnv1_hash
 
 CODEOWNERS = ["@rossiniscarface"]
@@ -88,7 +89,7 @@ CONFIG_SCHEMA = (
 )
 
 # The meter's M-Bus customer interface: 9600 baud, 8 data bits, even parity, 1 stop bit
-FINAL_VALIDATE_SCHEMA = uart.final_validate_device_schema(
+_validate_uart = uart.final_validate_device_schema(
     "amis",
     baud_rate=9600,
     require_rx=True,
@@ -97,6 +98,21 @@ FINAL_VALIDATE_SCHEMA = uart.final_validate_device_schema(
     parity="EVEN",
     stop_bits=1,
 )
+
+
+def _final_validate(config):
+    _validate_uart(config)
+    # One libamis for the whole build: all instances (one per meter) must ask for the same one
+    sources = {c[CONF_LIBAMIS_SOURCE] for c in fv.full_config.get().get("amis", [])}
+    if len(sources) > 1:
+        raise cv.Invalid(
+            "all amis instances must use the same libamis_source (one libamis for the whole build)",
+            path=[CONF_LIBAMIS_SOURCE],
+        )
+    return config
+
+
+FINAL_VALIDATE_SCHEMA = _final_validate
 
 
 async def to_code(config):
@@ -110,6 +126,8 @@ async def to_code(config):
     cg.add_build_flag("-DLIBAMIS_MAX_FRAME=128")
 
     cg.add(var.set_key(config[CONF_KEY]))
+    if len(CORE.config.get("amis", [])) > 1:
+        cg.add(var.set_log_tag(f"amis.{config[CONF_ID].id}"))
     # key of the saved quarter-hour demand maxima (one per direction: hash + 0 / + 1)
     cg.add(var.set_preference_hash(fnv1_hash(f"amis_demand_{config[CONF_ID].id}")))
     _reserve_demand_preferences()

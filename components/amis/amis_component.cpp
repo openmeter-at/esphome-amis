@@ -13,7 +13,6 @@
 namespace esphome {
 namespace amis_meter {
 
-static const char *const TAG = "amis";
 
 // The customer interface (M-Bus) runs at 9600 Bd 8E1, the IEC 62056-21 readout at 300 Bd (or faster) 7E1.
 static constexpr uint32_t MBUS_BAUD = 9600;
@@ -21,7 +20,7 @@ static constexpr uint32_t MBUS_BAUD = 9600;
 void AmisComponent::setup() {
   if (!this->reader_.set_key_hex(this->key_hex_.c_str())) {
     // the key is validated in YAML, so this should not happen
-    ESP_LOGE(TAG, "Invalid key");
+    ESP_LOGE(this->tag_, "Invalid key");
     this->mark_failed();
     return;
   }
@@ -42,9 +41,10 @@ void AmisComponent::setup() {
 }
 
 void AmisComponent::dump_config() {
-  ESP_LOGCONFIG(TAG, "AMIS smart meter (libamis %s):", LIBAMIS_VERSION);
-  ESP_LOGCONFIG(TAG, "  Key: set");
-  ESP_LOGCONFIG(TAG, "  Online timeout: %" PRIu32 " ms", this->online_timeout_ms_);
+  const char *const TAG = this->tag_;  // for the LOG_SENSOR macros
+  ESP_LOGCONFIG(this->tag_, "AMIS smart meter (libamis %s):", LIBAMIS_VERSION);
+  ESP_LOGCONFIG(this->tag_, "  Key: set");
+  ESP_LOGCONFIG(this->tag_, "  Online timeout: %" PRIu32 " ms", this->online_timeout_ms_);
 #ifdef USE_SENSOR
   LOG_SENSOR("  ", "Import active energy (1.8.0)", this->import_active_energy_);
   LOG_SENSOR("  ", "Export active energy (2.8.0)", this->export_active_energy_);
@@ -57,7 +57,7 @@ void AmisComponent::dump_config() {
   LOG_SENSOR("  ", "Active power (1.7.0 - 2.7.0)", this->active_power_);
   LOG_SENSOR("  ", "Inkasso (1.128.0)", this->inkasso_);
   for (auto &b : this->billing_sensors_) {
-    ESP_LOGCONFIG(TAG, "  Billing value %s, history %u:", b.obis.c_str(), b.history);
+    ESP_LOGCONFIG(this->tag_, "  Billing value %s, history %u:", b.obis.c_str(), b.history);
     LOG_SENSOR("    ", "Sensor", b.sensor);
   }
 #endif
@@ -67,7 +67,7 @@ void AmisComponent::dump_config() {
   LOG_TEXT_SENSOR("  ", "Serial number", this->serial_number_);
   LOG_TEXT_SENSOR("  ", "Inventory number", this->inventory_number_);
   for (auto &b : this->billing_timestamps_) {
-    ESP_LOGCONFIG(TAG, "  Billing time stamp %s, history %u:", b.obis.c_str(), b.history);
+    ESP_LOGCONFIG(this->tag_, "  Billing time stamp %s, history %u:", b.obis.c_str(), b.history);
     LOG_TEXT_SENSOR("    ", "Sensor", b.sensor);
   }
 #endif
@@ -101,7 +101,7 @@ void AmisComponent::loop() {
       this->handle_reading_();
     if (st & ::amis::Reader::kError) {
       const char *err = ::amis::error_str(this->reader_.last_error());
-      ESP_LOGW(TAG, "Frame rejected: %s", err);
+      ESP_LOGW(this->tag_, "Frame rejected: %s", err);
       this->set_status_(err);
     }
   }
@@ -111,7 +111,7 @@ void AmisComponent::loop() {
 
 void AmisComponent::handle_reading_() {
   const ::amis::Reading &r = this->reader_.reading();
-  ESP_LOGV(TAG, "Reading: 1.8.0=%" PRIu32 " Wh 2.8.0=%" PRIu32 " Wh 1.7.0=%" PRIu32 " W 2.7.0=%" PRIu32 " W",
+  ESP_LOGV(this->tag_, "Reading: 1.8.0=%" PRIu32 " Wh 2.8.0=%" PRIu32 " Wh 1.7.0=%" PRIu32 " W 2.7.0=%" PRIu32 " W",
            r.energy_import_wh, r.energy_export_wh, r.power_import_w, r.power_export_w);
 #ifdef USE_SENSOR
   auto pub = [&r](sensor::Sensor *s, ::amis::Reading::Field f, float v) {
@@ -194,7 +194,7 @@ void AmisComponent::handle_demand_(DemandDirection d, int64_t utc, uint32_t wh) 
     return;
   const uint8_t res = this->demand_[d].update(utc, wh);
   if (res & QuarterHourDemand::kQuarterDone)
-    ESP_LOGD(TAG, "Quarter hour %s: %" PRIu32 " W", d == DEMAND_IMPORT ? "import" : "export",
+    ESP_LOGD(this->tag_, "Quarter hour %s: %" PRIu32 " W", d == DEMAND_IMPORT ? "import" : "export",
              this->demand_[d].last_quarter_w());
   if (res & QuarterHourDemand::kStoreChanged) {
     DemandStore store = this->demand_[d].store();
@@ -234,7 +234,7 @@ void AmisComponent::merge_billed_demand_() {
     if (!this->demand_enabled_[d])
       continue;
     if (this->last_meter_utc_ == 0) {
-      ESP_LOGW(TAG, "No meter time yet, billed maxima not taken over");
+      ESP_LOGW(this->tag_, "No meter time yet, billed maxima not taken over");
       return;
     }
     uint8_t res = QuarterHourDemand::kNone;
@@ -246,7 +246,7 @@ void AmisComponent::merge_billed_demand_() {
     }
     if (res & QuarterHourDemand::kStoreChanged) {
       const DemandStore &s = this->demand_[d].store();
-      ESP_LOGI(TAG, "Maximum demand %s from the meter: %" PRIu32 " W this month, %" PRIu32 " W previous month",
+      ESP_LOGI(this->tag_, "Maximum demand %s from the meter: %" PRIu32 " W this month, %" PRIu32 " W previous month",
                d == DEMAND_IMPORT ? "import" : "export", s.current.watts, s.previous.watts);
       DemandStore store = s;
       this->demand_pref_[d].save(&store);
@@ -354,11 +354,11 @@ bool AmisComponent::start_iec_(::amis::IecReader::Mode mode) {
   if (this->is_failed())
     return false;
   if (this->iec_.active()) {
-    ESP_LOGW(TAG, "An IEC readout is already running");
+    ESP_LOGW(this->tag_, "An IEC readout is already running");
     return false;
   }
   const bool billing = mode == ::amis::IecReader::Mode::kReadout;
-  ESP_LOGI(TAG,
+  ESP_LOGI(this->tag_,
            "Starting IEC 62056-21 %s (%s); no M-Bus values meanwhile and up to ~1 min afterwards, until the meter "
            "resumes",
            billing ? "readout of the billing data set" : "identification",
@@ -390,7 +390,7 @@ bool AmisComponent::start_iec_(::amis::IecReader::Mode mode) {
 void AmisComponent::abort_iec() {
   if (!this->iec_.active())
     return;
-  ESP_LOGW(TAG, "IEC readout aborted");
+  ESP_LOGW(this->tag_, "IEC readout aborted");
   this->iec_.abort();
   this->last_error_ = "aborted";
   this->finish_iec_(false);
@@ -423,15 +423,15 @@ void AmisComponent::handle_iec_(uint8_t a) {
   }
   if ((a & ::amis::IecReader::kSetSerial) && this->iec_.fallbacks() != this->iec_fallbacks_seen_) {
     this->iec_fallbacks_seen_ = this->iec_.fallbacks();
-    ESP_LOGW(TAG, "Nothing readable at %" PRIu32 " Bd: break, starting over at a lower rate",
+    ESP_LOGW(this->tag_, "Nothing readable at %" PRIu32 " Bd: break, starting over at a lower rate",
              ::amis::IecReader::baud_for_char(this->iec_.data_baud_char()));
   }
   if (a & ::amis::IecReader::kSetSerial) {
-    ESP_LOGD(TAG, "UART -> %" PRIu32 " Bd 7E1", this->iec_.baud());
+    ESP_LOGD(this->tag_, "UART -> %" PRIu32 " Bd 7E1", this->iec_.baud());
     this->set_uart_(this->iec_.baud(), 7);
   }
   if (a & ::amis::IecReader::kRawLine)
-    ESP_LOGD(TAG, "IEC: %s%s", this->iec_.raw_line(), this->iec_.raw_line_truncated() ? " (truncated)" : "");
+    ESP_LOGD(this->tag_, "IEC: %s%s", this->iec_.raw_line(), this->iec_.raw_line_truncated() ? " (truncated)" : "");
   if (a & ::amis::IecReader::kLine) {
     const ::amis::IecLine &l = this->iec_.line();
 #ifdef USE_SENSOR
@@ -492,14 +492,14 @@ void AmisComponent::finish_iec_(bool success) {
   const std::string inventory = this->iec_.inventory_number();
   if (success) {
     const bool billing = this->iec_mode_ == ::amis::IecReader::Mode::kReadout;
-    ESP_LOGI(TAG, "IEC %s done: manufacturer %s, manufacturer number %s%s", billing ? "readout" : "identification",
+    ESP_LOGI(this->tag_, "IEC %s done: manufacturer %s, manufacturer number %s%s", billing ? "readout" : "identification",
              this->iec_.manufacturer(), serial.c_str(),
              billing ? (this->iec_.verified() ? ", block check ok" : ", no block check (sent without STX)") : "");
     if (billing)
-      ESP_LOGI(TAG, "Data rate %" PRIu32 " Bd%s", this->iec_data_baud(),
+      ESP_LOGI(this->tag_, "Data rate %" PRIu32 " Bd%s", this->iec_data_baud(),
                this->iec_.fallbacks() ? " (after falling back from a faster rate)" : "");
     if (billing && !inventory.empty())
-      ESP_LOGI(TAG, "Inventory number (0.0.0): %s", inventory.c_str());
+      ESP_LOGI(this->tag_, "Inventory number (0.0.0): %s", inventory.c_str());
     if (billing)
       this->merge_billed_demand_();
 #ifdef USE_TEXT_SENSOR
@@ -510,7 +510,7 @@ void AmisComponent::finish_iec_(bool success) {
     if (billing) {
       for (auto &b : this->billing_timestamps_) {
         if (b.pending.empty())
-          ESP_LOGW(TAG, "Time stamp of billing value %s (history %u) not found", b.obis.c_str(), b.history);
+          ESP_LOGW(this->tag_, "Time stamp of billing value %s (history %u) not found", b.obis.c_str(), b.history);
         else
           b.sensor->publish_state(b.pending);
       }
@@ -520,7 +520,7 @@ void AmisComponent::finish_iec_(bool success) {
     if (billing) {
       for (auto &b : this->billing_sensors_) {
         if (std::isnan(b.pending))
-          ESP_LOGW(TAG, "Billing value %s (history %u) not found in the data set", b.obis.c_str(), b.history);
+          ESP_LOGW(this->tag_, "Billing value %s (history %u) not found in the data set", b.obis.c_str(), b.history);
         else
           b.sensor->publish_state(b.pending);
       }
@@ -528,7 +528,7 @@ void AmisComponent::finish_iec_(bool success) {
 #endif
     this->set_status_("IEC done, waiting for meter");
   } else {
-    ESP_LOGW(TAG, "IEC readout failed: %s", this->last_error_.c_str());
+    ESP_LOGW(this->tag_, "IEC readout failed: %s", this->last_error_.c_str());
     this->set_status_("IEC failed: " + this->last_error_);
   }
   // The meter resumes M-Bus after it finds the reading head again (search mode, up to ~1 min).

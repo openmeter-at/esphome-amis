@@ -63,6 +63,8 @@ class AmisComponent : public Component, public uart::UARTDevice {
   void set_online_timeout(uint32_t ms) { this->online_timeout_ms_ = ms; }
   void set_replay_check(bool on) { this->reader_.set_replay_check(on); }
   void set_preference_hash(uint32_t hash) { this->preference_hash_ = hash; }
+  // "amis", or "amis.<id>" with more than one instance, so the log tells the meters apart
+  void set_log_tag(const char *tag) { this->tag_ = tag; }
 
   void set_iec_max_baud_char(char z) { this->iec_.set_max_baud_char(z); }
   void set_iec_repeat_fast_ack(bool on) { this->iec_.set_repeat_fast_ack(on); }
@@ -166,6 +168,7 @@ class AmisComponent : public Component, public uart::UARTDevice {
   uint8_t iec_fallbacks_seen_{0};
   std::string key_hex_;
   uint32_t online_timeout_ms_{5000};
+  const char *tag_{"amis"};
   uint32_t last_online_check_ms_{0};
   int8_t online_state_{-1};  // -1 = not published yet
   std::string last_status_;

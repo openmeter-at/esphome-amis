@@ -1,0 +1,71 @@
+# Build test: two meters on one ESP8266 (second head on a software UART), see "Two meters on one ESP" in the
+# README. Not tried at a meter.
+esphome:
+  name: amis-two-meters
+
+esp8266:
+  board: esp12e
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+
+logger:
+  baud_rate: 0
+
+wifi:
+  ap:
+    ssid: amis-two-meters
+
+uart:
+  - id: uart_main
+    tx_pin: GPIO1
+    rx_pin: GPIO3
+    baud_rate: 9600
+    parity: EVEN
+  - id: uart_second
+    tx_pin: GPIO4
+    rx_pin: GPIO5
+    baud_rate: 9600
+    parity: EVEN
+
+amis:
+  - id: meter_main
+    uart_id: uart_main
+    key: "00112233 44556677 8899AABB CCDDEEFF"
+  - id: meter_second
+    uart_id: uart_second
+    key: "FFEEDDCC BBAA9988 77665544 33221100"
+    iec:
+      max_baud_rate: 9600
+
+sensor:
+  - platform: amis
+    amis_id: meter_main
+    active_power:
+      name: "Main power balance"
+    import_max_demand:
+      name: "Main max demand import"
+  - platform: amis
+    amis_id: meter_second
+    import_active_power:
+      name: "Second power import"
+    import_max_demand:
+      name: "Second max demand import"
+
+binary_sensor:
+  - platform: amis
+    amis_id: meter_main
+    online:
+      name: "Main online"
+  - platform: amis
+    amis_id: meter_second
+    online:
+      name: "Second online"
+
+button:
+  - platform: template
+    name: "Second billing data"
+    on_press:
+      - amis.read_billing_data: meter_second

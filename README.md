@@ -241,6 +241,51 @@ text_sensor:
       name: "Max demand import previous month time"
 ```
 
+### Two meters on one ESP
+
+Some reading heads have a second optical head on a cable, for example for a heat pump meter next to the main
+meter. Give each meter its own UART and its own `amis:` entry (with its own key), and pick the meter with
+`amis_id` in the sensors and actions:
+
+```yaml
+uart:
+  - id: uart_main
+    tx_pin: GPIO16
+    rx_pin: GPIO17
+    baud_rate: 9600
+    parity: EVEN
+  - id: uart_heat_pump
+    tx_pin: GPIO0
+    rx_pin: GPIO1
+    baud_rate: 9600
+    parity: EVEN
+
+amis:
+  - id: meter_main
+    uart_id: uart_main
+    key: !secret amis_key_main
+  - id: meter_heat_pump
+    uart_id: uart_heat_pump
+    key: !secret amis_key_heat_pump
+
+sensor:
+  - platform: amis
+    amis_id: meter_main
+    active_power:
+      name: "Power balance"
+  - platform: amis
+    amis_id: meter_heat_pump
+    import_active_power:
+      name: "Heat pump power"
+```
+
+- With more than one meter the log tag is `amis.<id>` instead of `amis`, so the log tells them apart.
+- All `amis:` entries use the same libamis; a different `libamis_source` per entry is refused.
+- The quarter-hour maxima are saved per meter (the key is derived from the `id`): renaming an `id` starts
+  them over.
+- ESP32: every UART controller can use any pins. ESP8266: only UART0 has a hardware receiver, the second head
+  runs on a software UART (any two free GPIOs). That builds, but has not been tried at a meter yet.
+
 ## IEC 62056-21 readout (optional)
 
 > **Note:** The Netz OÖ specification of the customer interface only describes the M-Bus protocol and limits the
@@ -378,7 +423,7 @@ a lambda. 300 baud stays the default (see the libamis documentation).
 
 - UART parity and framing errors are not reported to libamis (ESPHome's UART API does not expose them). M-Bus
   relies on parity plus the 8-bit checksum; with a key the AES layout check of libamis rejects corrupted frames.
-- One reading head per UART; several meters need several UARTs (`MULTI_CONF` is supported).
+- One reading head per UART; several meters need several UARTs (see [Two meters on one ESP](#two-meters-on-one-esp)).
 - As M-Bus slave the reading head may only answer with `E5`, and the interface only works with the terminal
   cover closed (Netz OÖ).
 
@@ -390,6 +435,7 @@ a lambda. 300 baud stays the default (see the libamis documentation).
 ```bash
 esphome compile tests/build-xiao-esp32c6.yaml
 esphome compile tests/bench-esp8266.yaml     # ESP8266, head UART0 on the USB adapter
+esphome compile tests/build-two-meters-esp8266.yaml  # two amis instances
 esphome compile tests/bench-esp32s2.yaml     # Wemos S2 mini, UART on GPIO17/18
 ```
 
