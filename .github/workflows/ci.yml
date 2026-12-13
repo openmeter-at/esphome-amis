@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host:
+    name: Host tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unit tests
+        run: make -C tests/host
+
+      - name: Unit tests with AddressSanitizer and UBSan
+        run: make -C tests/host sanitize
+
+      - name: Simulator compiles
+        run: python3 -m py_compile tests/meter_sim.py
+
+  build:
+    name: ${{ matrix.config }} (ESPHome ${{ matrix.esphome }})
+    runs-on: ubuntu-latest
+    # The newest ESPHome only reports: a break there should not block a change that works with the tested one
+    continue-on-error: ${{ matrix.esphome == 'latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [bench-esp8266, bench-esp32s2, build-xiao-esp32c6]
+        esphome: ["2026.11.3", latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install ESPHome
+        run: |
+          if [ "${{ matrix.esphome }}" = latest ]; then pip install esphome; else pip install "esphome==${{ matrix.esphome }}"; fi
+          esphome version
+
+      - name: Cache PlatformIO and ESP-IDF
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.cache/esphome
+          key: ${{ runner.os }}-${{ matrix.config }}-esphome-${{ matrix.esphome }}
+
+      - name: Check the configuration
+        run: esphome config tests/${{ matrix.config }}.yaml
+
+      - name: Compile
+        run: esphome compile tests/${{ matrix.config }}.yaml
+
+  examples:
+    name: Example ${{ matrix.example }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [amis-esp12e, amis-xiao-esp32c6]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install ESPHome
+        run: pip install "esphome==2026.11.3"
+
+      # The examples use the released component from GitHub: check them against this checkout instead,
+      # with placeholder secrets
+      - name: Check the example against this checkout
+        run: |
+          mkdir -p ci-example
+          sed "s#source: github://openmeter-at/esphome-amis@v[0-9.]*#source:\n      type: local\n      path: $GITHUB_WORKSPACE/components#" \
+            examples/${{ matrix.example }}.yaml > ci-example/${{ matrix.example }}.yaml
+          grep -q "path: $GITHUB_WORKSPACE/components" ci-example/${{ matrix.example }}.yaml
+          cat > ci-example/secrets.yaml <<'EOF'
+          api_encryption_key: "0000000000000000000000000000000000000000000="
+          wifi_ssid: "example"
+          wifi_password: "example-password"
+          amis_key: "00112233445566778899AABBCCDDEEFF"
+          EOF
+          esphome config ci-example/${{ matrix.example }}.yaml
