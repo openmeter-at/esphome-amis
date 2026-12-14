@@ -97,16 +97,16 @@ sensor:
     # Values from the billing data set, published after amis.read_billing_data completes
     billing:
       - obis: "1.6.0"                # maximum quarter-hour demand, current month
-        name: "Maximum demand import"
+        name: "Billing max demand import"
         unit_of_measurement: kW
         device_class: power
       - obis: "1.6.0"
         history: 1                   # previous month
-        name: "Maximum demand import previous month"
+        name: "Billing max demand import previous month"
         unit_of_measurement: kW
         device_class: power
       - obis: "2.6.0"
-        name: "Maximum demand export"
+        name: "Billing max demand export"
         unit_of_measurement: kW
         device_class: power
 
@@ -126,10 +126,10 @@ text_sensor:
       name: "Max demand import previous month time"
     billing_timestamp:               # when the maxima occurred
       - obis: "1.6.0"
-        name: "Maximum demand import time"
+        name: "Billing max demand import time"
       - obis: "1.6.0"
         history: 1
-        name: "Maximum demand import previous month time"
+        name: "Billing max demand import previous month time"
 
 binary_sensor:
   - platform: amis
